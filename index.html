@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spring UI Threshold Lab — 弾性スライダーの快適・不快境界線</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231D4ED8'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23FFFFFF'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #F8F9FA;
+      --surface: #FFFFFF;
+      --ink: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --primary: #1D4ED8;
+      --primary-soft: #EFF6FF;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Kaku Gothic ProN", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.6;
+      padding: 40px 20px 80px;
+    }
+
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1px solid var(--ink);
+      padding-bottom: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    header span {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 28px;
+    }
+    .panel-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .stage {
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+    }
+    .slider-box {
+      width: 100%;
+      max-width: 480px;
+      height: 40px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+    .track {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      position: relative;
+    }
+    .fill {
+      height: 100%;
+      width: 50%;
+      background: var(--primary);
+    }
+    .thumb {
+      width: 24px;
+      height: 24px;
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .thumb::after {
+      content: "";
+      width: 4px;
+      height: 4px;
+      background: var(--primary);
+    }
+    .readout {
+      position: absolute;
+      bottom: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 3px 8px;
+      pointer-events: none;
+      transform-origin: bottom center;
+    }
+
+    .grid-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px 32px;
+    }
+    @media (max-width: 600px) {
+      .grid-controls { grid-template-columns: 1fr; }
+    }
+    .ctrl {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .ctrl-head span:last-child {
+      font-family: var(--mono);
+      font-weight: 600;
+      color: var(--primary);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .record-box {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .verdict-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .verdict-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .verdict-btn.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .memo-row {
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"] {
+      flex: 1;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: var(--sans);
+    }
+    input[type="text"]:focus {
+      outline: 1px solid var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--ink);
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-outline:hover { background: var(--bg); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 8px;
+    }
+    th {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    td.num {
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      white-space: nowrap;
+    }
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .del-btn:hover { color: #DC2626; }
+    .table-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .toast {
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>SPRING SLIDER // 快適と不快の境界線</h1>
+      <span id="zetaDisplay">減衰比 ζ = 0.56</span>
+    </header>
+
+    <section class="panel">
+      <div class="panel-label">
+        <span>01 / INTERACTIVE TEST</span>
+        <span>DRAG OR CLICK TRACK</span>
+      </div>
+      <div class="stage">
+        <div class="slider-box" id="sliderBox">
+          <div class="track"><div class="fill" id="fill"></div></div>
+          <div class="readout" id="readout">50</div>
+          <div class="thumb" id="thumb"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-label">
+        <span>02 / PARAMETERS & LOGGING</span>
+        <span>F = -kx - cv</span>
+      </div>
+
+      <div class="grid-controls">
+        <div class="ctrl">
+          <div class="ctrl-head"><span>バネの硬さ (k / Stiffness)</span><span id="kVal">260</span></div>
+          <input type="range" id="kInput" min="40" max="600" value="260" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>減衰・ブレーキ (c / Damping)</span><span id="cVal">18</span></div>
+          <input type="range" id="cInput" min="1" max="60" value="18" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>位相差ラグ (Δt / Lag)</span><span id="lagVal">0.07s</span></div>
+          <input type="range" id="lagInput" min="0" max="0.40" step="0.01" value="0.07" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span>数値表示の傾き (Tilt)</span><span id="tiltVal">30</span></div>
+          <input type="range" id="tiltInput" min="0" max="120" value="30" />
+        </div>
+      </div>
+
+      <div class="record-box">
+        <div style="font-size:12px; font-weight:600;">今の動きの感覚を選んで表に追加：</div>
+        <div class="verdict-group" id="verdictGroup">
+          <button type="button" class="verdict-btn" data-v="きちんとしすぎ">きちんとしすぎ（機械的）</button>
+          <button type="button" class="verdict-btn selected" data-v="ちょうどいい">ちょうどいい（気持ちいい）</button>
+          <button type="button" class="verdict-btn" data-v="おもしろい・愛嬌">おもしろい・愛嬌がある</button>
+          <button type="button" class="verdict-btn" data-v="ウザい・不快">ウザい・イライラする</button>
+          <button type="button" class="verdict-btn" data-v="怖い・違和感">怖い・不自然</button>
+        </div>
+        <div class="memo-row">
+          <input type="text" id="memoInput" placeholder="感覚のメモを入力して「表に追加」を押す" />
+          <button type="button" class="btn-primary" id="addBtn">表に追加</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-label">
+        <span>03 / EVALUATION TABLE</span>
+        <span>FOR QIITA / REPORT</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>主観評価</th>
+              <th>硬さ(k)</th>
+              <th>減衰(c)</th>
+              <th>減衰比(ζ)</th>
+              <th>ラグ(Δt)</th>
+              <th>傾き(Tilt)</th>
+              <th>所感・メモ</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="table-actions">
+        <span class="toast" id="toast"></span>
+        <button type="button" class="btn-outline" id="copyMdBtn">Markdownの表をコピー</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const sliderBox = document.getElementById("sliderBox");
+    const thumb = document.getElementById("thumb");
+    const fill = document.getElementById("fill");
+    const readout = document.getElementById("readout");
+
+    const kInput = document.getElementById("kInput");
+    const cInput = document.getElementById("cInput");
+    const lagInput = document.getElementById("lagInput");
+    const tiltInput = document.getElementById("tiltInput");
+
+    let selectedVerdict = "ちょうどいい";
+    let logs = [
+      { verdict: "ちょうどいい", k: 260, c: 18, zeta: "0.56", lag: "0.07s", tilt: 30, memo: "吸い付くような磁力感。一番気持ちいい基準点" }
+    ];
+
+    function calcZeta(k, c) {
+      return (c / (2 * Math.sqrt(k))).toFixed(2);
+    }
+
+    function updateUI() {
+      const k = Number(kInput.value);
+      const c = Number(cInput.value);
+      document.getElementById("kVal").textContent = k;
+      document.getElementById("cVal").textContent = c;
+      document.getElementById("lagVal").textContent = Number(lagInput.value).toFixed(2) + "s";
+      document.getElementById("tiltVal").textContent = tiltInput.value;
+      document.getElementById("zetaDisplay").textContent = `減衰比 ζ = ${calcZeta(k, c)}`;
+    }
+    [kInput, cInput, lagInput, tiltInput].forEach(el => el.addEventListener("input", updateUI));
+
+    document.querySelectorAll(".verdict-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".verdict-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedVerdict = btn.dataset.v;
+      });
+    });
+
+    function renderTable() {
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+      logs.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><span class="badge">${row.verdict}</span></td>
+          <td class="num">${row.k}</td>
+          <td class="num">${row.c}</td>
+          <td class="num">${row.zeta}</td>
+          <td class="num">${row.lag}</td>
+          <td class="num">${row.tilt}</td>
+          <td>${row.memo}</td>
+          <td><button class="del-btn" data-idx="${idx}">×</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.querySelectorAll(".del-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          logs.splice(Number(btn.dataset.idx), 1);
+          renderTable();
+        });
+      });
+    }
+    renderTable();
+
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const k = Number(kInput.value);
+      const c = Number(cInput.value);
+      const lag = Number(lagInput.value).toFixed(2) + "s";
+      const tilt = Number(tiltInput.value);
+      const memo = document.getElementById("memoInput").value.trim() || "（メモなし）";
+      logs.push({ verdict: selectedVerdict, k, c, zeta: calcZeta(k, c), lag, tilt, memo });
+      document.getElementById("memoInput").value = "";
+      renderTable();
+    });
+
+    document.getElementById("copyMdBtn").addEventListener("click", () => {
+      const header = "| 主観評価 | 硬さ ($k$) | 減衰 ($c$) | 減衰比 ($\\zeta$) | 位相差ラグ ($\\Delta t$) | 傾き (Tilt) | 所感・メモ |\n| :--- | :---: | :---: | :---: | :---: | :---: | :--- |";
+      const rows = logs.map(r => `| **${r.verdict}** | ${r.k} | ${r.c} | ${r.zeta} | ${r.lag} | ${r.tilt} | ${r.memo} |`).join("\n");
+      navigator.clipboard.writeText(header + "\n" + rows).then(() => {
+        const toast = document.getElementById("toast");
+        toast.textContent = "Markdown形式の表をコピーしました（Qiitaや論文にそのまま貼れます）";
+        setTimeout(() => toast.textContent = "", 3000);
+      });
+    });
+
+    let target = 0.5, thumbPos = 0.5, thumbVel = 0, fillPos = 0.5, fillVel = 0, tipPos = 0.5, tipVel = 0, dragging = false;
+
+    function updateTarget(clientX) {
+      const rect = sliderBox.getBoundingClientRect();
+      target = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    }
+    sliderBox.addEventListener("pointerdown", e => { dragging = true; sliderBox.setPointerCapture(e.pointerId); updateTarget(e.clientX); });
+    sliderBox.addEventListener("pointermove", e => { if (dragging) updateTarget(e.clientX); });
+    sliderBox.addEventListener("pointerup", () => dragging = false);
+    sliderBox.addEventListener("pointercancel", () => dragging = false);
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.033);
+      last = now;
+
+      const k = Number(kInput.value);
+      const c = Number(cInput.value);
+      const lag = Number(lagInput.value);
+      const tilt = Number(tiltInput.value);
+
+      const fThumb = -k * (thumbPos - target) - c * thumbVel;
+      thumbVel += fThumb * dt;
+      thumbPos += thumbVel * dt;
+
+      const fFill = -(k / (1 + lag * 18)) * (fillPos - thumbPos) - (c / Math.sqrt(1 + lag * 18)) * fillVel;
+      fillVel += fFill * dt;
+      fillPos += fillVel * dt;
+
+      const fTip = -(k / (1 + lag * 28)) * (tipPos - thumbPos) - (c / Math.sqrt(1 + lag * 28)) * tipVel;
+      tipVel += fTip * dt;
+      tipPos += tipVel * dt;
+
+      thumb.style.left = `${thumbPos * 100}%`;
+      fill.style.width = `${Math.max(0, fillPos * 100)}%`;
+      const angle = Math.max(-35, Math.min(35, -tipVel * tilt));
+      readout.style.left = `${tipPos * 100}%`;
+      readout.style.transform = `translateX(-50%) rotate(${angle.toFixed(1)}deg)`;
+      readout.textContent = Math.round(target * 100);
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
